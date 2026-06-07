@@ -1,0 +1,100 @@
+-- [[ SAFE MODE SCRIPT FOR EXECUTORS ]] --
+local Players = game:GetService("Players")
+local CoreGui = game:GetService("CoreGui")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+
+local SAFE_HEIGHT = 99999 -- Chiều cao siêu cao trên trời
+local isSafeMode = false
+local oldCFrame = nil
+local shield = nil
+
+-- Tự động cập nhật lại nhân vật nếu bạn bị reset/chết
+player.CharacterAdded:Connect(function(newChar)
+    character = newChar
+    if isSafeMode then
+        isSafeMode = false
+        print("Safe Mode đã tự động reset do nhân vật hồi sinh.")
+    end
+end)
+
+-- --- TẠO GIAO DIỆN NÚT BẤM (GUI) ---
+local ScreenGui = Instance.new("ScreenGui")
+local ToggleButton = Instance.new("TextButton")
+local UICorner = Instance.new("UICorner")
+
+-- Định vị GUI vào nơi an toàn (không bị chặn bởi CoreGui)
+if syn and syn.protect_gui then
+    syn.protect_gui(ScreenGui)
+    ScreenGui.Parent = CoreGui
+elseif getgui then
+    ScreenGui.Parent = getgui()
+else
+    ScreenGui.Parent = CoreGui:FindFirstChild("RobloxGui") or CoreGui
+end
+
+ScreenGui.Name = "SafeMode_Gui"
+
+-- Cấu hình Nút Bấm
+ToggleButton.Name = "ToggleButton"
+ToggleButton.Parent = ScreenGui
+ToggleButton.BackgroundColor3 = Color3.fromRGB(255, 65, 65) -- Màu đỏ ban đầu
+ToggleButton.Position = UDim2.new(0.05, 0, 0.4, 0) -- Vị trí bên trái màn hình
+ToggleButton.Size = UDim2.new(0, 130, 0, 45)
+ToggleButton.Font = Enum.Font.SourceSansBold
+ToggleButton.Text = "Safe Mode: OFF"
+ToggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+ToggleButton.TextSize = 16.000
+ToggleButton.Draggable = true -- Bạn có thể lấy chuột kéo nút này đi chỗ khác nếu vướng
+
+UICorner.CornerRadius = UDim.new(0, 8)
+UICorner.Parent = ToggleButton
+
+-- --- CHỨC NĂNG BẬT / TẮT ---
+ToggleButton.MouseButton1Click:Connect(function()
+    local rootPart = character:FindFirstChild("HumanoidRootPart")
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    
+    if not rootPart or not humanoid then return end
+    
+    isSafeMode = not isSafeMode
+    
+    if isSafeMode then
+        -- 1. BẬT SAFE MODE
+        oldCFrame = rootPart.CFrame -- Lưu lại vị trí cũ dưới đất
+        
+        -- Tạo Khiên Bất Tử (Chỉ có tác dụng với sát thương từ Script thường của Game)
+        shield = Instance.new("ForceField")
+        shield.Name = "ClientSafeShield"
+        shield.Parent = character
+        
+        -- Thêm hiệu ứng chống chết (Máu vô hạn tạm thời)
+        humanoid.MaxHealth = math.huge
+        humanoid.Health = math.huge
+        
+        -- Teleport lên trời siêu cao
+        rootPart.CFrame = CFrame.new(rootPart.Position.X, SAFE_HEIGHT, rootPart.Position.Z)
+        
+        -- Đổi màu nút sang Xanh Lá
+        ToggleButton.Text = "Safe Mode: ON"
+        TweenService:Create(ToggleButton, TweenInfo.new(0.3), {BackgroundColor3 = Color3.fromRGB(45, 200, 100)}):Play()
+    else
+        -- 2. TẮT SAFE MODE (Quay lại mặt đất)
+        if shield then shield:Destroy() end
+        
+        -- Trả lại máu bình thường
+        humanoid.MaxHealth = 100
+        humanoid.Health = 100
+        
+        -- Bay về chỗ cũ
+        if oldCFrame then
+            rootPart.CFrame = oldCFrame
+        end
+        
+        -- Đổi màu nút về Đỏ
+        ToggleButton.Text = "Safe Mode: OFF"
+        TweenService:Create(ToggleButton, TweenInfo.new(0.3), {BackgroundColor3 = Color3.fromRGB(255, 65, 65)}):Play()
+    end
+end)
